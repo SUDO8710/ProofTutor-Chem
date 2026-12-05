@@ -101,11 +101,19 @@ if "checkpointer" not in st.session_state:
 
 state: TutorState = st.session_state.tutor_state
 
+
+
+
+
 # --- SIDEBAR CONTROLS ---
 with st.sidebar:
     st.title("ProofTutor Controls")
-    api_key = st.text_input("Gemini API Key", value=_get_default_api_key(), type="password")
-
+    server_api_key = _get_default_api_key()
+    if server_api_key:
+        api_key = server_api_key
+        st.caption("API Key loaded securely from server secrets.")
+    else:
+        api_key = st.text_input("Gemini API Key", type="password")
     state["language"] = st.selectbox(
         "Tutor Language",
         ["English", "Hinglish", "Hindi", "Bengali", "Tamil"],
