@@ -139,6 +139,16 @@ with st.sidebar:
         st.session_state.tutor_state = make_fresh_state()
         st.rerun()
 
+with st.spinner("Tutor is evaluating your reasoning..."):
+        try:
+            updated = graph.invoke(state, config=config)
+        except Exception as e:
+            st.error(f"Evaluation interrupted: {e}")
+            return
+
+
+
+    
     st.divider()
     st.subheader("Session Persistence")
     st.download_button(
