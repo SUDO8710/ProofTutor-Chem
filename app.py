@@ -138,16 +138,6 @@ with st.sidebar:
     if st.button("Reset Session", use_container_width=True):
         st.session_state.tutor_state = make_fresh_state()
         st.rerun()
-
-with st.spinner("Tutor is evaluating your reasoning..."):
-        try:
-            updated = graph.invoke(state, config=config)
-        except Exception as e:
-            st.error(f"Evaluation interrupted: {e}")
-            return
-
-
-
     
     st.divider()
     st.subheader("Session Persistence")
@@ -173,10 +163,17 @@ def run_graph_turn(action: str = "chat", user_text: str = ""):
     state["action"] = action
     state["user_input"] = user_text
     config = {"configurable": {"thread_id": state["session_id"]}}
-    with st.spinner("Tutor is evaluating your reasoning..."):
-        updated = graph.invoke(state, config=config)
+   with st.spinner("Tutor is evaluating your reasoning..."):
+        try:
+            updated = graph.invoke(state, config=config)
+        except Exception as e:
+            st.error(f"Evaluation interrupted: {e}")
+            return
     st.session_state.tutor_state = updated
     st.rerun()
+
+
+
 
 
 # --- MAIN SPLIT-SCREEN WORKSPACE ---
