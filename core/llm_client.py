@@ -1,5 +1,5 @@
 import os
-from typing import Type, TypeVar
+from typing import Any, Type, TypeVar
 from pydantic import BaseModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -16,6 +16,32 @@ def _ensure_api_key(api_key: str) -> None:
     os.environ["GOOGLE_API_KEY"] = api_key
 
 
+def _extract_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                if item.strip():
+                    parts.append(item.strip())
+            elif isinstance(item, dict):
+                if item.get("type") == "thought":
+                    continue
+                text_val = item.get("text")
+                if isinstance(text_val, str) and text_val.strip():
+                    parts.append(text_val.strip())
+            else:
+                if getattr(item, "type", None) == "thought":
+                    continue
+                text_val = getattr(item, "text", None)
+                if isinstance(text_val, str) and text_val.strip():
+                    parts.append(text_val.strip())
+        if parts:
+            return "\n".join(parts)
+    return str(content).strip()
+
+
 def get_llm(api_key: str, model_name: str = LITE_MODEL, temperature: float = 0.3) -> ChatGoogleGenerativeAI:
     _ensure_api_key(api_key)
     return ChatGoogleGenerativeAI(
@@ -30,12 +56,12 @@ def invoke_text_with_fallback(api_key: str, messages: list, temperature: float =
     try:
         llm = get_llm(api_key, LITE_MODEL, temperature=temperature)
         response = llm.invoke(messages)
-        return str(response.content)
+        return _extract_text(response.content)
     except Exception as primary_err:
         try:
             fallback_llm = get_llm(api_key, PRIMARY_MODEL, temperature=temperature)
             response = fallback_llm.invoke(messages)
-            return str(response.content)
+            return _extract_text(response.content)
         except Exception as fallback_err:
             raise RuntimeError(
                 f"Gemini API call failed ({LITE_MODEL}: {primary_err} | {PRIMARY_MODEL}: {fallback_err})"
