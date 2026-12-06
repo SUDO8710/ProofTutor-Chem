@@ -5,8 +5,8 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 T = TypeVar("T", bound=BaseModel)
 
-PRIMARY_MODEL = os.environ.get("GEMINI_PRIMARY_MODEL", "gemini-3.8-flash")
-LITE_MODEL = os.environ.get("GEMINI_LITE_MODEL", "gemini-3.5-flash-lite")
+PRIMARY_MODEL = os.environ.get("GEMINI_PRIMARY_MODEL", "gemini-2.5-flash")
+LITE_MODEL = os.environ.get("GEMINI_LITE_MODEL", "gemini-2.5-flash-lite")
 
 
 def _ensure_api_key(api_key: str) -> None:
@@ -21,7 +21,8 @@ def get_llm(api_key: str, model_name: str = PRIMARY_MODEL, temperature: float = 
     return ChatGoogleGenerativeAI(
         model=model_name,
         temperature=temperature,
-        max_retries=2,
+        timeout=25,
+        max_retries=1,
     )
 
 
@@ -30,10 +31,15 @@ def invoke_text_with_fallback(api_key: str, messages: list, temperature: float =
         llm = get_llm(api_key, PRIMARY_MODEL, temperature=temperature)
         response = llm.invoke(messages)
         return str(response.content)
-    except Exception:
-        fallback_llm = get_llm(api_key, LITE_MODEL, temperature=temperature)
-        response = fallback_llm.invoke(messages)
-        return str(response.content)
+    except Exception as primary_err:
+        try:
+            fallback_llm = get_llm(api_key, LITE_MODEL, temperature=temperature)
+            response = fallback_llm.invoke(messages)
+            return str(response.content)
+        except Exception as fallback_err:
+            raise RuntimeError(
+                f"Gemini API call failed ({PRIMARY_MODEL}: {primary_err} | {LITE_MODEL}: {fallback_err})"
+            ) from fallback_err
 
 
 def invoke_structured_with_fallback(
@@ -48,7 +54,12 @@ def invoke_structured_with_fallback(
         llm = get_llm(api_key, primary, temperature=0.1)
         structured = llm.with_structured_output(schema, method="json_schema")
         return structured.invoke(messages)
-    except Exception:
-        llm = get_llm(api_key, secondary, temperature=0.1)
-        structured = llm.with_structured_output(schema, method="json_schema")
-        return structured.invoke(messages)
+    except Exception as primary_err:
+        try:
+            llm = get_llm(api_key, secondary, temperature=0.1)
+            structured = llm.with_structured_output(schema, method="json_schema")
+            return structured.invoke(messages)
+        except Exception as fallback_err:
+            raise RuntimeError(
+                f"Gemini structured output failed ({primary}: {primary_err} | {secondary}: {fallback_err})"
+            ) from fallback_err
