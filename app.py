@@ -163,7 +163,7 @@ def run_graph_turn(action: str = "chat", user_text: str = ""):
     state["action"] = action
     state["user_input"] = user_text
     config = {"configurable": {"thread_id": state["session_id"]}}
-   with st.spinner("Tutor is evaluating your reasoning..."):
+    with st.spinner("Tutor is evaluating your reasoning..."):
         try:
             updated = graph.invoke(state, config=config)
         except Exception as e:
